@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">Bienvenido</h3>
+        <a href="/logout" class="btn btn-danger btn-sm">Cerrar Sesión</a>
+      </div>
+      <div class="card-body">
+        <p>Has iniciado sesión correctamente en el sistema de HCE.</p>
+        <ul>
+          <li><strong>Usuario:</strong> {{ user.correo_electronico }}</li>
+          <li><strong>Rol:</strong> {{ user.tipo_usuario }}</li>
+        </ul>
+        
+        <hr>
+        <h5>Acciones Disponibles</h5>
+        <div id="role-menu">
+          {% if user.tipo_usuario == 'medico' %}
+            <div class="list-group">
+              <a href="/medico" class="list-group-item list-group-item-action">
+                Acceder al Portal Médico
+              </a>
+            </div>
+          {% elif user.tipo_usuario == 'paciente' %}
+            <div class="list-group">
+              <a href="/paciente/me" class="list-group-item list-group-item-action">Ver Mis Datos Personales</a>
+              <a href="#" class="list-group-item list-group-item-action disabled">(Próximamente) Descargar mi HCE en PDF</a>
+            </div>
+          {% elif user.tipo_usuario == 'admisionista' %}
+            <div class="list-group">
+              <a href="/admisionista" class="list-group-item list-group-item-action">Acceder al Portal de Admisión</a>
+              <a href="#" class="list-group-item list-group-item-action disabled">(Próximamente) Gestionar Ingresos</a>
+            </div>
+          {% else %}
+            <p>No hay acciones disponibles para tu rol.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

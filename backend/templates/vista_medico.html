@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Portal Médico{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0">Portal Médico</h2>
+    <a href="/dashboard" class="btn btn-secondary">Volver al Dashboard</a>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header">
+    Búsqueda de Pacientes
+  </div>
+  <div class="card-body">
+    <h5 class="card-title">Buscar Paciente por Documento</h5>
+    <form id="search-form">
+      <div class="input-group">
+        <input type="number" class="form-control" id="search-doc-id" placeholder="Ingrese el número de documento" required>
+        <button class="btn btn-primary" type="submit">Buscar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="results-container">
+  <!-- Los resultados de la búsqueda aparecerán aquí -->
+</div>
+
+<script>
+  function formatFastApiError(errorData) {
+    if (!errorData || !errorData.detail) { return "Error desconocido o sin detalle."; }
+    if (Array.isArray(errorData.detail)) {
+        return errorData.detail.map(err => `<b>${err.loc.slice(1).join(' &rarr; ')}</b>: ${err.msg}`).join('<br>');
+    }
+    if (typeof errorData.detail === 'string') { return errorData.detail; }
+    return JSON.stringify(errorData.detail);
+  }
+
+  document.getElementById("search-form").addEventListener("submit", async function(event) {
+    event.preventDefault();
+    const docId = document.getElementById("search-doc-id").value;
+    const resultsContainer = document.getElementById("results-container");
+    resultsContainer.innerHTML = '<div class="text-center"><div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div></div>';
+
+    try {
+      const response = await fetch(`/api/pacientes/${docId}`);
+      if (!response.ok) {
+        throw await response.json();
+      }
+      const paciente = await response.json();
+      renderPatientData(paciente);
+    } catch (error) {
+      const errorMessage = formatFastApiError(error);
+      resultsContainer.innerHTML = `<div class="alert alert-danger" role="alert"><strong>Error:</strong><br>${errorMessage}</div>`;
+    }
+  });
+
+  function renderPatientData(paciente) {
+    const resultsContainer = document.getElementById("results-container");
+
+    let atencionesHTML = '<p>No hay atenciones registradas.</p>';
+    if (paciente.atenciones && paciente.atenciones.length > 0) {
+      atencionesHTML = paciente.atenciones.map(atencion => `
+        <div class="list-group-item list-group-item-action flex-column align-items-start">
+          <div class="d-flex w-100 justify-content-between">
+            <h5 class="mb-1">${atencion.tipo_atencion || 'Atención'}</h5>
+            <small>${new Date(atencion.fecha_hora_atencion).toLocaleString()}</small>
+          </div>
+          <p class="mb-1"><strong>Motivo:</strong> ${atencion.motivo_consulta || 'N/A'}</p>
+          <small><strong>Diagnóstico:</strong> ${atencion.impresion_diagnostica || 'N/A'}</small>
+        </div>
+      `).join('');
+    }
+
+    resultsContainer.innerHTML = `
+      <div class="card">
+        <div class="card-header d-flex justify-content-between">
+          <h5>Resultados de la Búsqueda</h5>
+          <a href="/exportar_pdf/${paciente.documento_id}" class="btn btn-sm btn-success" target="_blank">Descargar PDF</a>
+        </div>
+        <div class="card-body">
+          <h5 class="card-title">${paciente.primer_nombre} ${paciente.primer_apellido}</h5>
+          <p><strong>Documento:</strong> ${paciente.documento_id}</p>
+          <p><strong>Email:</strong> ${paciente.correo_electronico}</p>
+          
+          <hr>
+          <h6>Historial de Atenciones</h6>
+          <div class="list-group">
+            ${atencionesHTML}
+          </div>
+
+          <hr>
+          <button class="btn btn-info mt-3" onclick="toggleAttentionForm()">Registrar Nueva Atención</button>
+          
+          <div id="new-attention-form-container" class="mt-4" style="display: none;">
+            <h5>Nueva Atención</h5>
+            <div id="attention-alert-container"></div>
+            <form id="new-attention-form" class="row g-3">
+                <input type="hidden" id="atencion-documento-id" name="documento_id">
+                
+                <div class="col-md-6">
+                    <label for="atencion-tipo" class="form-label">Tipo de Atención</label>
+                    <input type="text" class="form-control" id="atencion-tipo" name="tipo_atencion" required value="Consulta Externa">
+                </div>
+                <div class="col-12">
+                    <label for="atencion-motivo" class="form-label">Motivo de Consulta</label>
+                    <textarea class="form-control" id="atencion-motivo" name="motivo_consulta" rows="2" required></textarea>
+                </div>
+                <div class="col-12">
+                    <label for="atencion-enfermedad" class="form-label">Enfermedad Actual</label>
+                    <textarea class="form-control" id="atencion-enfermedad" name="enfermedad_actual" rows="3" required></textarea>
+                </div>
+
+                <h6 class="mt-4">Antecedentes</h6>
+                <div class="col-md-6">
+                    <label for="antecedentes_personales" class="form-label">Antecedentes Personales</label>
+                    <textarea class="form-control" id="antecedentes_personales" name="antecedentes_personales" rows="3"></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label for="antecedentes_familiares" class="form-label">Antecedentes Familiares</label>
+                    <textarea class="form-control" id="antecedentes_familiares" name="antecedentes_familiares" rows="3"></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label for="alergias_conocidas" class="form-label">Alergias Conocidas</label>
+                    <textarea class="form-control" id="alergias_conocidas" name="alergias_conocidas" rows="2"></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label for="medicamentos_actuales" class="form-label">Medicamentos Actuales</label>
+                    <textarea class="form-control" id="medicamentos_actuales" name="medicamentos_actuales" rows="2"></textarea>
+                </div>
+
+                <h6 class="mt-4">Examen Físico</h6>
+                <div class="col-12">
+                    <label for="signos_vitales" class="form-label">Signos Vitales (formato JSON)</label>
+                    <textarea class="form-control" id="signos_vitales" name="signos_vitales" rows="3" placeholder='{"ta": "120/80", "fc": 80, "fr": 18, "temp": 36.5, "sat": 98}'></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label for="examen_fisico_general" class="form-label">Examen Físico General</label>
+                    <textarea class="form-control" id="examen_fisico_general" name="examen_fisico_general" rows="4"></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label for="examen_fisico_por_sistemas" class="form-label">Examen Físico por Sistemas</label>
+                    <textarea class="form-control" id="examen_fisico_por_sistemas" name="examen_fisico_por_sistemas" rows="4"></textarea>
+                </div>
+                
+                <h6 class="mt-4">Diagnóstico y Plan</h6>
+                <div class="col-12">
+                    <label for="atencion-diagnostico" class="form-label">Impresión Diagnóstica</label>
+                    <textarea class="form-control" id="atencion-diagnostico" name="impresion_diagnostica" rows="2" required></textarea>
+                </div>
+                <div class="col-12">
+                    <label for="atencion-cie10" class="form-label">Códigos CIE10 (separados por coma)</label>
+                    <input type="text" class="form-control" id="atencion-cie10" name="codigos_cie10" placeholder="Ej: I10, E11.9, Z00.1">
+                </div>
+                <div class="col-12">
+                    <label for="atencion-plan" class="form-label">Conducta / Plan de Manejo</label>
+                    <textarea class="form-control" id="atencion-plan" name="conducta_plan_manejo" rows="3" required></textarea>
+                </div>
+                <div class="col-12 mt-3">
+                    <button type="submit" class="btn btn-primary">Guardar Atención</button>
+                </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    `;
+
+    setTimeout(() => {
+        const attentionForm = document.getElementById('new-attention-form');
+        if (attentionForm) {
+            document.getElementById('atencion-documento-id').value = paciente.documento_id;
+            attentionForm.addEventListener('submit', handleNewAttentionSubmit);
+        }
+    }, 0);
+  }
+
+  function toggleAttentionForm() {
+    const formContainer = document.getElementById('new-attention-form-container');
+    formContainer.style.display = formContainer.style.display === 'none' ? 'block' : 'none';
+  }
+
+  async function handleNewAttentionSubmit(event) {
+    event.preventDefault();
+    const form = event.target;
+    const formData = new FormData(form);
+    const atencionData = {};
+    formData.forEach((value, key) => { if(value) atencionData[key] = value });
+    
+    const alertContainer = document.getElementById("attention-alert-container");
+    alertContainer.innerHTML = '';
+
+    try {
+        const response = await fetch('/api/atenciones/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(atencionData),
+        });
+        const responseData = await response.json();
+        if (!response.ok) {
+            throw responseData;
+        }
+        
+        alertContainer.innerHTML = '<div class="alert alert-success" role="alert">Atención registrada exitosamente.</div>';
+        form.reset();
+        toggleAttentionForm();
+        document.getElementById('search-form').requestSubmit();
+    } catch (error) {
+        const errorMessage = formatFastApiError(error);
+        alertContainer.innerHTML = `<div class="alert alert-danger" role="alert"><strong>Error:</strong><br>${errorMessage}</div>`;
+    }
+  }
+</script>
+
+{% endblock %}
